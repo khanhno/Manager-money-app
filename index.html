@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sổ tiền mỗi ngày</title>
+<meta name="claude:search" content="Sổ thu chi hằng ngày bằng tiếng Việt: ghi lương, chi tiêu, tiết kiệm, từ thiện, gửi gia đình, đầu tư và lập kế hoạch trả dần nợ thẻ tín dụng. A daily budget and credit card payoff tracker.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#14302b;--mut:#587069;--line:#cbdad5;--acc:#0b6e5f;--on:#fff;--bad:#a8323e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1d1a;--card:#182b27;--ink:#e6f1ed;--mut:#9db5ae;--line:#2d463f;--acc:#62cdb6;--on:#08201b;--bad:#ff939b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1d1a;--card:#182b27;--ink:#e6f1ed;--mut:#9db5ae;--line:#2d463f;--acc:#62cdb6;--on:#08201b;--bad:#ff939b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:900px;margin:auto;padding:14px 14px 90px;display:grid;gap:12px;align-items:start}
+section{background:var(--card);border-radius:14px;padding:14px;min-width:0}
+h2{font-size:1.05rem;margin:0 0 8px}
+.big{font-size:2.4rem;font-weight:700;letter-spacing:-.02em}
+input,select,button,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;margin-top:6px;min-height:44px}
+button{background:var(--acc);color:var(--on);border:0;font-weight:600;cursor:pointer}
+.ghost{background:none;color:var(--bad);width:auto;min-height:32px;padding:4px 8px;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.mut{color:var(--mut);font-size:.9rem}.bad{color:var(--bad)}
+progress{width:100%;accent-color:var(--acc)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 8px env(safe-area-inset-bottom,0px)}
+nav button{background:none;color:var(--mut);margin:0}
+nav button[aria-current=true]{color:var(--acc);text-decoration:underline;text-underline-offset:6px}
+@media(min-width:600px){main{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const KEY='sotien1',CATS={thu:'Lương ca',tip:'Tiền tips',thuong:'Tiền thưởng',tru:'Bị trừ lặt vặt',sau:'Chi sau giờ làm',chi:'Chi tiêu',tk:'Tiết kiệm',tt:'Từ thiện',gd:'Gửi gia đình',dt:'Đầu tư',rr:'Đầu tư rủi ro',no:'Trả nợ'};
+let S={tx:[],goal:{},cards:[],budget:0},tab='day',day=iso(new Date());
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+function iso(d){return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+const $=id=>document.getElementById(id),num=id=>Math.max(0,parseFloat($(id).value.replace(/,/g,''))||0);
+const money=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alertBox='Máy không cho lưu. Hãy sao chép bản sao lưu.'}render()}
+let alertBox='';
+const sum=(list,c)=>list.filter(t=>t.c===c).reduce((a,t)=>a+t.a,0);
+const bal=k=>Math.max(0,k.b-S.tx.filter(t=>t.card===k.id).reduce((a,t)=>a+t.a,0));
+const field=(id,ph,v='')=>`<input id="${id}" inputmode="decimal" placeholder="${ph}" aria-label="${ph}" value="${v}">`;
+function rows(l){return Object.keys(CATS).map(c=>`<div class="row"><span>${CATS[c]}</span><b>${money(sum(l,c))}</b></div>`).join('')}
+const left=l=>l.reduce((a,t)=>a+(['thu','tip','thuong'].includes(t.c)?t.a:-t.a),0);
+function plan(){
+ let c=S.cards.map(k=>({b:bal(k),r:k.r/1200,m:k.m})).filter(k=>k.b>0).sort((a,b)=>b.r-a.r),months=0,int=0;
+ if(!c.length)return null;
+ while(c.some(k=>k.b>.005)&&months<600){
+  months++;let cash=S.budget;
+  c.forEach(k=>{const i=k.b*k.r;int+=i;k.b+=i});
+  c.forEach(k=>{const p=Math.min(k.m,k.b,cash);k.b-=p;cash-=p});
+  c.forEach(k=>{const p=Math.min(k.b,cash);k.b-=p;cash-=p});
+ }
+ return{months,int,done:months<600}
+}
+function aside(){
+ const a=S.aside||{},n=Math.round(S.budget*1200/365)/100,m=day.slice(0,7),got=Object.keys(a).filter(d=>d.startsWith(m)).reduce((t,d)=>t+a[d],0);
+ if(!n)return'<section><h2>Để dành trả nợ</h2><p class="mut">Vào mục Nợ thẻ, nhập số tiền trả mỗi tháng để app chia ra từng ngày.</p></section>';
+ return`<section><h2>Để dành trả nợ</h2>${a[day]?`<p>Ngày này đã để dành <b>${money(a[day])}</b>.</p><button data-do="aside">Bỏ đánh dấu</button>`:`<div class="big">${money(n)}</div><p class="mut">Bỏ riêng khoản này cho ngày đang chọn.</p><button data-do="aside">Tôi đã để dành</button>`}<p>Tháng này: <b>${money(got)}</b> / ${money(S.budget)}</p><progress max="${S.budget}" value="${got}"></progress><p class="mut">Khi trả cho ngân hàng, hãy ghi "Trả nợ thẻ" bên dưới.</p></section>`
+}
+function quick(){return`<section><h2>Ghi nhanh</h2><div class="mut">Tiền đang có</div><div class="big">${money((S.start||0)+left(S.tx))}</div>${field('q','Số tiền ($)')}<button data-do="qin">+ Vừa nhận tips</button><button data-do="qout">− Vừa chi</button><button data-do="shift">+ Lương ca $150</button><details><summary class="mut">Đếm lại thấy lệch?</summary>${field('have','Tiền thực có bây giờ ($)')}<button data-do="have">Cập nhật</button></details></section>`}
+const held=()=>(S.z||[]).reduce((t,z)=>t+z.a,0);
+function zelle(){const l=(S.z||[]).filter(z=>z.d===day),h=Math.round(held()*100)/100;
+return`<section><h2>Zelle giữ hộ tiệm</h2><div class="mut">${h<0?'Đã trả dư':'Còn phải trả tiệm'}</div><div class="big ${h>0?'bad':''}">${money(Math.abs(h))}</div>${field('z','Số tiền Zelle ($)')}<input id="zn" placeholder="Tên khách (nên ghi)"><button data-do="zin">Khách vừa Zelle</button><button data-do="zout">Đã trả lại tiệm</button>${l.map(z=>`<div class="row"><span>${z.a>0?'Khách gửi':'Trả tiệm'}: ${money(Math.abs(z.a))} <span class="mut">${esc(z.note)}</span></span><button class="ghost" data-do="delz" data-id="${z.id}">Xoá</button></div>`).join('')}<p class="mut">Tiền này không tính là thu nhập. Ngày nghỉ có khách gửi cũng ghi ở đây.</p></section>`}
+const V={
+day(){const l=S.tx.filter(t=>t.d===day);return zelle()+quick()+aside()+`<section><h2>Ghi một khoản</h2>
+<input id="d" type="date" value="${day}" aria-label="Ngày">
+<select id="c" aria-label="Loại">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+<select id="card" aria-label="Thẻ" hidden>${S.cards.map(k=>`<option value="${k.id}">${esc(k.n)}</option>`).join('')}</select>
+${field('a','Số tiền ($)')}<input id="note" placeholder="Ghi chú (không bắt buộc)"><button data-do="add">Lưu khoản này</button></section>
+<section><div class="mut">Còn lại trong ngày</div><div class="big ${left(l)<0?'bad':''}">${money(left(l))}</div>${rows(l)}
+${l.map(t=>`<div class="row"><span>${CATS[t.c]}: ${money(t.a)} <span class="mut">${esc(t.note)}</span></span><button class="ghost" data-do="del" data-id="${t.id}">Xoá</button></div>`).join('')}</section>`},
+month(){const m=day.slice(0,7),l=S.tx.filter(t=>t.d.startsWith(m));return`<section><h2>Tháng ${m.slice(5)}/${m.slice(0,4)}</h2><div class="mut">Còn lại</div><div class="big ${left(l)<0?'bad':''}">${money(left(l))}</div>${rows(l)}</section>
+<section><h2>Mục tiêu mỗi tháng</h2>${['chi','tk','tt','gd','dt'].map(c=>{const g=S.goal[c]||0,v=sum(l,c);return`<label class="row" style="display:block">${CATS[c]}${field('g_'+c,c==='chi'?'Giới hạn ($)':'Mục tiêu ($)',g||'')}${g?`<progress max="${g}" value="${v}"></progress><span class="mut ${c==='chi'&&v>g?'bad':''}">${money(v)} / ${money(g)}</span>`:''}</label>`}).join('')}<button data-do="goal">Lưu mục tiêu</button></section>`},
+debt(){const total=S.cards.reduce((a,k)=>a+bal(k),0),p=plan(),mins=S.cards.filter(k=>bal(k)>0).reduce((a,k)=>a+k.m,0);
+return`<section><div class="mut">Tổng nợ còn lại</div><div class="big">${money(total)}</div>
+<label>Số tiền trả nợ mỗi tháng${field('bud','$ mỗi tháng',S.budget||'')}</label><button data-do="bud">Tính kế hoạch</button>
+${p&&S.budget?(p.done&&S.budget>=mins?`<p>Hết nợ sau khoảng <b>${p.months} tháng</b>, tiền lãi khoảng <b>${money(Math.round(p.int))}</b>. Để dành mỗi ngày <b>${money(S.budget*12/365)}</b>.</p><p class="mut">Trả đủ mức tối thiểu cho mọi thẻ, phần dư dồn vào thẻ lãi cao nhất. Đây là ước tính, hãy so với sao kê.</p>`:`<p class="bad">Số tiền này chưa đủ trả hết nợ hoặc thấp hơn tổng mức tối thiểu (${money(mins)}). Hãy tăng thêm.</p>`):''}</section>
+<section><h2>Các khoản nợ</h2>${S.cards.map(k=>`<div class="row"><span>${esc(k.n)}<br><span class="mut">Còn ${money(bal(k))}, lãi ${k.r}%/năm, tối thiểu ${money(k.m)}</span></span><button class="ghost" data-do="delcard" data-id="${k.id}">Xoá</button></div>`).join('')}
+<input id="n" placeholder="Tên khoản nợ hoặc thẻ">${field('b','Dư nợ hiện tại ($)')}${field('r','Lãi %/năm (không lãi thì để 0)')}${field('m','Trả tối thiểu mỗi tháng ($)')}<button data-do="card">Thêm khoản nợ</button></section>`},
+bak(){return`<section><h2>Gửi sang Google Sheet</h2><input id="gurl" placeholder="Link Apps Script (.../exec)" value="${esc(G.url||'')}"><input id="gkey" type="password" placeholder="Mật khẩu đã đặt trong script" value="${esc(G.key||'')}"><button data-do="sync">Gửi ngay</button></section><section><h2>Sao lưu</h2><p class="mut">Số liệu chỉ nằm trên trình duyệt này. Mỗi tuần hãy sao chép bản sao lưu và dán vào Ghi chú.</p><button data-do="copy">Sao chép bản sao lưu</button><textarea id="bk" rows="5" aria-label="Bản sao lưu" placeholder="Dán bản sao lưu vào đây để khôi phục"></textarea><button data-do="restore">Khôi phục</button></section>`}};
+let msg='',armed='',G={};
+try{G=JSON.parse(localStorage.getItem('sotien_g'))||{}}catch(e){}
+async function sync(){
+ G={url:$('gurl').value.trim(),key:$('gkey').value};
+ try{localStorage.setItem('sotien_g',JSON.stringify(G))}catch(e){}
+ const rows=[['Ngày','Loại','Số tiền','Ghi chú'],...S.tx.map(t=>[t.d,CATS[t.c],t.a,t.note||'']),...(S.z||[]).map(z=>[z.d,z.a>0?'Zelle khách gửi':'Zelle trả tiệm',Math.abs(z.a),z.note||''])];
+ try{if(!G.url.startsWith('https://script.google.com/'))throw 0;
+  const r=await(await fetch(G.url,{method:'POST',body:JSON.stringify({key:G.key,rows})})).json();
+  msg=r.ok?'Đã gửi sang Google Sheet.':'Sai mật khẩu.'}catch(e){msg='Chưa gửi được. Kiểm tra lại link, quyền truy cập và mạng.'}
+ render()
+}
+function render(){
+ $('app').innerHTML=(alertBox||msg?`<section role="status">${alertBox||msg}</section>`:'')+V[tab]();
+ $('nav').innerHTML=[['day','Hôm nay'],['month','Tháng'],['debt','Nợ'],['bak','Sao lưu']].map(([k,v])=>`<button data-tab="${k}" aria-current="${k===tab}">${v}</button>`).join('');
+ msg=''
+}
+document.addEventListener('change',e=>{
+ if(e.target.id==='d'&&e.target.value){day=e.target.value;render()}
+ if(e.target.id==='c')$('card').hidden=e.target.value!=='no'||!S.cards.length
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab){tab=b.dataset.tab;render();return}
+ const act=b.dataset.do,id=+b.dataset.id;
+ if(act==='sync'){b.textContent='Đang gửi…';sync();return}
+ if(act.startsWith('del')){if(armed!==act+id){armed=act+id;b.textContent='Bấm lần nữa';return}armed=''}
+ if(act==='add'){const a=num('a'),c=$('c').value;if(!a){$('a').focus();return}
+  S.tx.push({id:Date.now(),d:day,c,a,note:$('note').value,card:c==='no'?+$('card').value:0});msg='Đã lưu.'}
+ else if(act==='del')S.tx=S.tx.filter(t=>t.id!==id);
+ else if(act==='goal'){['chi','tk','tt','gd','dt'].forEach(c=>S.goal[c]=num('g_'+c));msg='Đã lưu mục tiêu.'}
+ else if(act==='qin'||act==='qout'){const a=num('q');if(!a){$('q').focus();return}day=iso(new Date());S.tx.push({id:Date.now(),d:day,c:act==='qin'?'tip':'chi',a,note:'',card:0});msg='Đã lưu.'}
+ else if(act==='shift'){day=iso(new Date());S.tx.push({id:Date.now(),d:day,c:'thu',a:150,note:'',card:0});msg='Đã ghi lương ca $150.'}
+ else if(act==='zin'||act==='zout'){const a=num('z');if(!a){$('z').focus();return}S.z=S.z||[];S.z.push({id:Date.now(),d:day,a:act==='zin'?a:-a,note:$('zn').value});msg='Đã lưu.'}
+ else if(act==='delz')S.z=S.z.filter(z=>z.id!==id);
+ else if(act==='have'){if(!$('have').value)return;S.start=num('have')-left(S.tx)}
+ else if(act==='bud')S.budget=num('bud');
+ else if(act==='aside'){S.aside=S.aside||{};if(S.aside[day])delete S.aside[day];else S.aside[day]=Math.round(S.budget*1200/365)/100}
+ else if(act==='card'){if(!num('b')){$('b').focus();return}S.cards.push({id:Date.now(),n:$('n').value||'Thẻ '+(S.cards.length+1),b:num('b'),r:num('r'),m:num('m')})}
+ else if(act==='delcard')S.cards=S.cards.filter(k=>k.id!==id);
+ else if(act==='copy'){const t=$('bk');t.value=JSON.stringify(S);t.select();navigator.clipboard?.writeText(t.value).then(()=>b.textContent='Đã sao chép',()=>b.textContent='Hãy tự sao chép ô bên dưới');return}
+ else if(act==='restore'){try{const x=JSON.parse($('bk').value);if(!Array.isArray(x.tx)||!Array.isArray(x.cards))throw 0;S=Object.assign({goal:{},budget:0},x);msg='Đã khôi phục.'}catch(err){msg='Bản sao lưu không đúng. Hãy dán lại toàn bộ.';render();return}}
+ save()
+});
+render();
+</script></body></html>
