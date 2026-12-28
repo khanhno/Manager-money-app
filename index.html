@@ -19,6 +19,7 @@ button{background:var(--acc);color:var(--on);border:0;font-weight:600;cursor:poi
 .ghost{background:none;color:var(--bad);width:auto;min-height:32px;padding:4px 8px;margin:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .mut{color:var(--mut);font-size:.9rem}.bad{color:var(--bad)}
+.seg{display:flex;align-items:center;justify-content:space-between;gap:4px}.seg button{margin:0 0 6px}.seg [data-step]{width:56px}.seg [aria-pressed=false]{background:none;color:var(--mut)}
 progress{width:100%;accent-color:var(--acc)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 8px env(safe-area-inset-bottom,0px)}
 nav button{background:none;color:var(--mut);margin:0}
@@ -78,8 +79,22 @@ return`<section><div class="mut">Tổng nợ còn lại</div><div class="big">${
 ${p&&S.budget?(p.done&&S.budget>=mins?`<p>Hết nợ sau khoảng <b>${p.months} tháng</b>, tiền lãi khoảng <b>${money(Math.round(p.int))}</b>. Để dành mỗi ngày <b>${money(S.budget*12/365)}</b>.</p><p class="mut">Trả đủ mức tối thiểu cho mọi thẻ, phần dư dồn vào thẻ lãi cao nhất. Đây là ước tính, hãy so với sao kê.</p>`:`<p class="bad">Số tiền này chưa đủ trả hết nợ hoặc thấp hơn tổng mức tối thiểu (${money(mins)}). Hãy tăng thêm.</p>`):''}</section>
 <section><h2>Các khoản nợ</h2>${S.cards.map(k=>`<div class="row"><span>${esc(k.n)}<br><span class="mut">Còn ${money(bal(k))}, lãi ${k.r}%/năm, tối thiểu ${money(k.m)}</span></span><button class="ghost" data-do="delcard" data-id="${k.id}">Xoá</button></div>`).join('')}
 <input id="n" placeholder="Tên khoản nợ hoặc thẻ">${field('b','Dư nợ hiện tại ($)')}${field('r','Lãi %/năm (không lãi thì để 0)')}${field('m','Trả tối thiểu mỗi tháng ($)')}<button data-do="card">Thêm khoản nợ</button></section>`},
+view(){const a=new Date(at+'T12:00'),b=new Date(a);
+ if(per==='w'){a.setDate(a.getDate()-(a.getDay()+6)%7);b.setTime(+a);b.setDate(a.getDate()+6)}
+ if(per==='m'){a.setDate(1);b.setTime(+a);b.setMonth(a.getMonth()+1,0)}
+ if(per==='y'){a.setMonth(0,1);b.setFullYear(a.getFullYear(),11,31)}
+ const f=iso(a),t=iso(b),vn=d=>d.slice(8)+'/'+d.slice(5,7),label=per==='d'?vn(f)+'/'+f.slice(0,4):per==='w'?vn(f)+' – '+vn(t):per==='m'?'Tháng '+f.slice(5,7)+'/'+f.slice(0,4):'Năm '+f.slice(0,4);
+ const l=S.tx.filter(x=>x.d>=f&&x.d<=t),inc=['thu','tip','thuong'],got=inc.reduce((n,c)=>n+sum(l,c),0);
+ const col={chi:'#e0795f',sau:'#c98bb9',tru:'#9aa0a6',tk:'#62b37a',tt:'#d9b44a',gd:'#5aa7c7',dt:'#8d86d6',rr:'#d65f7c',no:'#b08968'};
+ const out=Object.keys(col).map(c=>[c,sum(l,c)]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]),total=out.reduce((n,x)=>n+x[1],0);
+ let off=25;
+ const ring=out.map(([c,v])=>{const p=v/total*100,o=`<circle cx="21" cy="21" r="15.915" fill="none" stroke="${col[c]}" stroke-width="7" stroke-dasharray="${Math.max(p-.6,.4)} ${100-Math.max(p-.6,.4)}" stroke-dashoffset="${off}"/>`;off-=p;return o}).join('');
+ return`<section><div class="seg">${[['d','Ngày'],['w','Tuần'],['m','Tháng'],['y','Năm']].map(([k,v])=>`<button data-per="${k}" aria-pressed="${k===per}">${v}</button>`).join('')}</div>
+<div class="seg"><button data-step="-1" aria-label="Trước">‹</button><b>${label}</b><button data-step="1" aria-label="Sau">›</button></div>
+<svg viewBox="0 0 42 42" style="display:block;width:100%;max-width:340px;margin:10px auto" role="img" aria-label="Biểu đồ tiền ra"><circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--line)" stroke-width="7" opacity="${total?0:1}"/>${ring}<text x="21" y="21" text-anchor="middle" font-size="3.6" font-weight="700" fill="currentColor">${money(total)}</text><text x="21" y="25" text-anchor="middle" font-size="2.4" fill="currentColor">tiền ra</text></svg></section>
+<section><h2>Tóm tắt</h2><p>Thu vào <b>${money(got)}</b>, ra <b>${money(total)}</b>, còn <b class="${got<total?'bad':''}">${money(got-total)}</b>.</p>${out.map(([c,v])=>`<div class="row"><span><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${col[c]};margin-right:8px"></i>${CATS[c]}</span><span><b>${money(v)}</b> <span class="mut">${Math.round(v/total*100)}%</span></span></div>`).join('')||'<p class="mut">Chưa có khoản chi nào trong thời gian này.</p>'}</section>`},
 bak(){return`<section><h2>Gửi sang Google Sheet</h2><input id="gurl" placeholder="Link Apps Script (.../exec)" value="${esc(G.url||'')}"><input id="gkey" type="password" placeholder="Mật khẩu đã đặt trong script" value="${esc(G.key||'')}"><button data-do="sync">Gửi ngay</button></section><section><h2>Sao lưu</h2><p class="mut">Số liệu chỉ nằm trên trình duyệt này. Mỗi tuần hãy sao chép bản sao lưu và dán vào Ghi chú.</p><button data-do="copy">Sao chép bản sao lưu</button><textarea id="bk" rows="5" aria-label="Bản sao lưu" placeholder="Dán bản sao lưu vào đây để khôi phục"></textarea><button data-do="restore">Khôi phục</button></section>`}};
-let msg='',armed='',G={};
+let per='w',at=iso(new Date()),msg='',armed='',G={};
 try{G=JSON.parse(localStorage.getItem('sotien_g'))||{}}catch(e){}
 async function sync(){
  G={url:$('gurl').value.trim(),key:$('gkey').value};
@@ -92,7 +107,7 @@ async function sync(){
 }
 function render(){
  $('app').innerHTML=(alertBox||msg?`<section role="status">${alertBox||msg}</section>`:'')+V[tab]();
- $('nav').innerHTML=[['day','Hôm nay'],['month','Tháng'],['debt','Nợ'],['bak','Sao lưu']].map(([k,v])=>`<button data-tab="${k}" aria-current="${k===tab}">${v}</button>`).join('');
+ $('nav').innerHTML=[['day','Hôm nay'],['view','Xem lại'],['month','Mục tiêu'],['debt','Nợ'],['bak','Sao lưu']].map(([k,v])=>`<button data-tab="${k}" aria-current="${k===tab}">${v}</button>`).join('');
  msg=''
 }
 document.addEventListener('change',e=>{
@@ -102,6 +117,10 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tab){tab=b.dataset.tab;render();return}
+ if(b.dataset.per){per=b.dataset.per;render();return}
+ if(b.dataset.step){const d=new Date(at+'T12:00'),n=+b.dataset.step;
+  if(per==='d')d.setDate(d.getDate()+n);else if(per==='w')d.setDate(d.getDate()+7*n);else if(per==='m')d.setMonth(d.getMonth()+n,1);else d.setFullYear(d.getFullYear()+n,0,1);
+  at=iso(d);render();return}
  const act=b.dataset.do,id=+b.dataset.id;
  if(act==='sync'){b.textContent='Đang gửi…';sync();return}
  if(act.startsWith('del')){if(armed!==act+id){armed=act+id;b.textContent='Bấm lần nữa';return}armed=''}
