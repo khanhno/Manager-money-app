@@ -20,6 +20,9 @@ button{background:var(--acc);color:var(--on);border:0;font-weight:600;cursor:poi
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .mut{color:var(--mut);font-size:.9rem}.bad{color:var(--bad)}
 .seg{display:flex;align-items:center;justify-content:space-between;gap:4px}.seg button{margin:0 0 6px}.seg [data-step]{width:56px}.seg [aria-pressed=false]{background:none;color:var(--mut)}
+button:disabled{opacity:.4}
+.ur{display:flex;gap:6px}.ur button{width:44px;margin:0;font-size:1.3rem}
+.note{display:block;color:var(--mut);font-size:.8rem;overflow-wrap:anywhere}
 progress{width:100%;accent-color:var(--acc)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 8px env(safe-area-inset-bottom,0px)}
 nav button{background:none;color:var(--mut);margin:0}
@@ -32,11 +35,12 @@ nav button[aria-current=true]{color:var(--acc);text-decoration:underline;text-un
 const KEY='sotien1',CATS={thu:'Lương ca',tip:'Tiền tips',thuong:'Tiền thưởng',tru:'Bị trừ lặt vặt',sau:'Chi sau giờ làm',chi:'Chi tiêu',tk:'Tiết kiệm',tt:'Từ thiện',gd:'Gửi gia đình',dt:'Đầu tư',rr:'Đầu tư rủi ro',no:'Trả nợ'};
 let S={tx:[],goal:{},cards:[],budget:0},tab='day',day=iso(new Date());
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+let hist=[],fut=[],last=JSON.stringify(S);
 function iso(d){return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 const $=id=>document.getElementById(id),num=id=>Math.max(0,parseFloat($(id).value.replace(/,/g,''))||0);
 const money=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alertBox='Máy không cho lưu. Hãy sao chép bản sao lưu.'}render()}
+function save(){const now=JSON.stringify(S);if(now!==last){hist.push(last);fut=[];last=now}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alertBox='Máy không cho lưu. Hãy sao chép bản sao lưu.'}render()}
 let alertBox='';
 const sum=(list,c)=>list.filter(t=>t.c===c).reduce((a,t)=>a+t.a,0);
 const bal=k=>Math.max(0,k.b-S.tx.filter(t=>t.card===k.id).reduce((a,t)=>a+t.a,0));
@@ -56,13 +60,13 @@ function plan(){
 }
 function aside(){
  const a=S.aside||{},n=Math.round(S.budget*1200/365)/100,m=day.slice(0,7),got=Object.keys(a).filter(d=>d.startsWith(m)).reduce((t,d)=>t+a[d],0);
- if(!n)return'<section><h2>Để dành trả nợ</h2><p class="mut">Vào mục Nợ thẻ, nhập số tiền trả mỗi tháng để app chia ra từng ngày.</p></section>';
+ if(!n)return'<section><h2>Để dành trả nợ</h2><p class="mut">Vào mục Nợ, nhập số tiền trả mỗi tháng để app chia ra từng ngày.</p></section>';
  return`<section><h2>Để dành trả nợ</h2>${a[day]?`<p>Ngày này đã để dành <b>${money(a[day])}</b>.</p><button data-do="aside">Bỏ đánh dấu</button>`:`<div class="big">${money(n)}</div><p class="mut">Bỏ riêng khoản này cho ngày đang chọn.</p><button data-do="aside">Tôi đã để dành</button>`}<p>Tháng này: <b>${money(got)}</b> / ${money(S.budget)}</p><progress max="${S.budget}" value="${got}"></progress><p class="mut">Khi trả cho ngân hàng, hãy ghi "Trả nợ thẻ" bên dưới.</p></section>`
 }
-function quick(){return`<section><h2>Ghi nhanh</h2><div class="mut">Tiền đang có</div><div class="big">${money((S.start||0)+left(S.tx))}</div>${field('q','Số tiền ($)')}<button data-do="qin">+ Vừa nhận tips</button><button data-do="qout">− Vừa chi</button><button data-do="shift">+ Lương ca $150</button><details><summary class="mut">Đếm lại thấy lệch?</summary>${field('have','Tiền thực có bây giờ ($)')}<button data-do="have">Cập nhật</button></details></section>`}
+function quick(){return`<section><div class="seg"><h2>Ghi nhanh</h2><span class="ur"><button data-do="undo" aria-label="Hoàn tác" ${hist.length?'':'disabled'}>←</button><button data-do="redo" aria-label="Làm lại" ${fut.length?'':'disabled'}>→</button></span></div><div class="mut">Tiền đang có</div><div class="big">${money((S.start||0)+left(S.tx))}</div>${field('q','Số tiền ($)')}<input id="qn" placeholder="Ghi chú (không bắt buộc)" aria-label="Ghi chú"><button data-do="qin">+ Vừa nhận tips</button><button data-do="qout">− Vừa chi</button><button data-do="shift">+ Lương ca $150</button>${S.tx.filter(t=>t.d===iso(new Date())).slice(-3).reverse().map(t=>`<div class="row"><span>${CATS[t.c]}: ${money(t.a)}${t.note?`<span class="note">${esc(t.note)}</span>`:''}</span></div>`).join('')}<details><summary class="mut">Đếm lại thấy lệch?</summary>${field('have','Tiền thực có bây giờ ($)')}<button data-do="have">Cập nhật</button></details></section>`}
 const held=()=>(S.z||[]).reduce((t,z)=>t+z.a,0);
 function zelle(){const l=(S.z||[]).filter(z=>z.d===day),h=Math.round(held()*100)/100;
-return`<section><h2>Zelle giữ hộ tiệm</h2><div class="mut">${h<0?'Đã trả dư':'Còn phải trả tiệm'}</div><div class="big ${h>0?'bad':''}">${money(Math.abs(h))}</div>${field('z','Số tiền Zelle ($)')}<input id="zn" placeholder="Tên khách (nên ghi)"><button data-do="zin">Khách vừa Zelle</button><button data-do="zout">Đã trả lại tiệm</button>${l.map(z=>`<div class="row"><span>${z.a>0?'Khách gửi':'Trả tiệm'}: ${money(Math.abs(z.a))} <span class="mut">${esc(z.note)}</span></span><button class="ghost" data-do="delz" data-id="${z.id}">Xoá</button></div>`).join('')}<p class="mut">Tiền này không tính là thu nhập. Ngày nghỉ có khách gửi cũng ghi ở đây.</p></section>`}
+return`<section><h2>Zelle giữ hộ tiệm</h2><div class="mut">${h<0?'Đã trả dư':'Còn phải trả tiệm'}</div><div class="big ${h>0?'bad':''}">${money(Math.abs(h))}</div>${field('z','Số tiền Zelle ($)')}<input id="zn" placeholder="Tên khách, ai nhận"><button data-do="zin">Khách vừa Zelle</button><button data-do="zout">Đã trả lại tiệm</button><button data-do="zother">Người khác nhận</button>${l.map(z=>`<div class="row"><span>${z.o?'Người khác nhận':z.a>0?'Khách gửi':'Trả tiệm'}: ${money(z.o||Math.abs(z.a))} <span class="note">${esc(z.note)}</span></span><button class="ghost" data-do="delz" data-id="${z.id}">Xoá</button></div>`).join('')}<p class="mut">Tiền này không tính là thu nhập. Ngày nghỉ có khách gửi cũng ghi ở đây.</p></section>`}
 const V={
 day(){const l=S.tx.filter(t=>t.d===day);return zelle()+quick()+aside()+`<section><h2>Ghi một khoản</h2>
 <input id="d" type="date" value="${day}" aria-label="Ngày">
@@ -70,7 +74,7 @@ day(){const l=S.tx.filter(t=>t.d===day);return zelle()+quick()+aside()+`<section
 <select id="card" aria-label="Thẻ" hidden>${S.cards.map(k=>`<option value="${k.id}">${esc(k.n)}</option>`).join('')}</select>
 ${field('a','Số tiền ($)')}<input id="note" placeholder="Ghi chú (không bắt buộc)"><button data-do="add">Lưu khoản này</button></section>
 <section><div class="mut">Còn lại trong ngày</div><div class="big ${left(l)<0?'bad':''}">${money(left(l))}</div>${rows(l)}
-${l.map(t=>`<div class="row"><span>${CATS[t.c]}: ${money(t.a)} <span class="mut">${esc(t.note)}</span></span><button class="ghost" data-do="del" data-id="${t.id}">Xoá</button></div>`).join('')}</section>`},
+${l.map(t=>`<div class="row"><span>${CATS[t.c]}: ${money(t.a)} <span class="note">${esc(t.note)}</span></span><button class="ghost" data-do="del" data-id="${t.id}">Xoá</button></div>`).join('')}</section>`},
 month(){const m=day.slice(0,7),l=S.tx.filter(t=>t.d.startsWith(m));return`<section><h2>Tháng ${m.slice(5)}/${m.slice(0,4)}</h2><div class="mut">Còn lại</div><div class="big ${left(l)<0?'bad':''}">${money(left(l))}</div>${rows(l)}</section>
 <section><h2>Mục tiêu mỗi tháng</h2>${['chi','tk','tt','gd','dt'].map(c=>{const g=S.goal[c]||0,v=sum(l,c);return`<label class="row" style="display:block">${CATS[c]}${field('g_'+c,c==='chi'?'Giới hạn ($)':'Mục tiêu ($)',g||'')}${g?`<progress max="${g}" value="${v}"></progress><span class="mut ${c==='chi'&&v>g?'bad':''}">${money(v)} / ${money(g)}</span>`:''}</label>`}).join('')}<button data-do="goal">Lưu mục tiêu</button></section>`},
 debt(){const total=S.cards.reduce((a,k)=>a+bal(k),0),p=plan(),mins=S.cards.filter(k=>bal(k)>0).reduce((a,k)=>a+k.m,0);
@@ -99,7 +103,7 @@ try{G=JSON.parse(localStorage.getItem('sotien_g'))||{}}catch(e){}
 async function sync(){
  G={url:$('gurl').value.trim(),key:$('gkey').value};
  try{localStorage.setItem('sotien_g',JSON.stringify(G))}catch(e){}
- const rows=[['Ngày','Loại','Số tiền','Ghi chú'],...S.tx.map(t=>[t.d,CATS[t.c],t.a,t.note||'']),...(S.z||[]).map(z=>[z.d,z.a>0?'Zelle khách gửi':'Zelle trả tiệm',Math.abs(z.a),z.note||''])];
+ const rows=[['Ngày','Loại','Số tiền','Ghi chú'],...S.tx.map(t=>[t.d,CATS[t.c],t.a,t.note||'']),...(S.z||[]).map(z=>[z.d,z.o?'Zelle người khác nhận':z.a>0?'Zelle khách gửi':'Zelle trả tiệm',z.o||Math.abs(z.a),z.note||''])];
  try{if(!G.url.startsWith('https://script.google.com/'))throw 0;
   const r=await(await fetch(G.url,{method:'POST',body:JSON.stringify({key:G.key,rows})})).json();
   msg=r.ok?'Đã gửi sang Google Sheet.':'Sai mật khẩu.'}catch(e){msg='Chưa gửi được. Kiểm tra lại link, quyền truy cập và mạng.'}
@@ -123,14 +127,17 @@ document.addEventListener('click',e=>{
   at=iso(d);render();return}
  const act=b.dataset.do,id=+b.dataset.id;
  if(act==='sync'){b.textContent='Đang gửi…';sync();return}
+ if(act==='undo'||act==='redo'){const from=act==='undo'?hist:fut,to=act==='undo'?fut:hist;if(!from.length)return;to.push(last);last=from.pop();S=JSON.parse(last);msg=act==='undo'?'Đã hoàn tác.':'Đã làm lại.';
+  try{localStorage.setItem(KEY,last)}catch(x){}render();return}
  if(act.startsWith('del')){if(armed!==act+id){armed=act+id;b.textContent='Bấm lần nữa';return}armed=''}
  if(act==='add'){const a=num('a'),c=$('c').value;if(!a){$('a').focus();return}
   S.tx.push({id:Date.now(),d:day,c,a,note:$('note').value,card:c==='no'?+$('card').value:0});msg='Đã lưu.'}
  else if(act==='del')S.tx=S.tx.filter(t=>t.id!==id);
  else if(act==='goal'){['chi','tk','tt','gd','dt'].forEach(c=>S.goal[c]=num('g_'+c));msg='Đã lưu mục tiêu.'}
- else if(act==='qin'||act==='qout'){const a=num('q');if(!a){$('q').focus();return}day=iso(new Date());S.tx.push({id:Date.now(),d:day,c:act==='qin'?'tip':'chi',a,note:'',card:0});msg='Đã lưu.'}
- else if(act==='shift'){day=iso(new Date());S.tx.push({id:Date.now(),d:day,c:'thu',a:150,note:'',card:0});msg='Đã ghi lương ca $150.'}
+ else if(act==='qin'||act==='qout'){const a=num('q');if(!a){$('q').focus();return}day=iso(new Date());S.tx.push({id:Date.now(),d:day,c:act==='qin'?'tip':'chi',a,note:$('qn').value.trim(),card:0});msg='Đã lưu.'}
+ else if(act==='shift'){day=iso(new Date());S.tx.push({id:Date.now(),d:day,c:'thu',a:150,note:$('qn').value.trim(),card:0});msg='Đã ghi lương ca $150.'}
  else if(act==='zin'||act==='zout'){const a=num('z');if(!a){$('z').focus();return}S.z=S.z||[];S.z.push({id:Date.now(),d:day,a:act==='zin'?a:-a,note:$('zn').value});msg='Đã lưu.'}
+ else if(act==='zother'){const a=num('z');if(!a){$('z').focus();return}S.z=S.z||[];S.z.push({id:Date.now(),d:day,a:0,o:a,note:$('zn').value});msg='Đã lưu, không cộng vào số phải trả.'}
  else if(act==='delz')S.z=S.z.filter(z=>z.id!==id);
  else if(act==='have'){if(!$('have').value)return;S.start=num('have')-left(S.tx)}
  else if(act==='bud')S.budget=num('bud');
